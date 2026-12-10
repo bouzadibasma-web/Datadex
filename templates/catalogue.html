@@ -1,0 +1,87 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<header class="page-entete">
+  <p class="surtitre">Catalogue</p>
+  <h1>Tous les pays</h1>
+  <p class="note">Recherche, filtres, tri et pagination sont calculés par notre serveur Go.</p>
+</header>
+
+<form class="filtres" action="/catalogue" method="get" aria-label="Rechercher, filtrer et trier">
+  <div class="champ champ--large">
+    <label for="q">Pays ou capitale</label>
+    <input id="q" name="q" type="search" value="{{.Filtres.Recherche}}" placeholder="ex. Sénégal, Madrid…" maxlength="60">
+  </div>
+
+  <div class="champ">
+    <label for="region">Région</label>
+    <select id="region" name="region">
+      <option value="">Toutes</option>
+      {{$region := .Filtres.Region}}
+      {{range .Regions}}<option value="{{.Valeur}}" {{if eq .Valeur $region}}selected{{end}}>{{.Texte}}</option>{{end}}
+    </select>
+  </div>
+
+  <div class="champ">
+    <label for="pop_min">Population minimale</label>
+    <input id="pop_min" name="pop_min" type="number" min="0" step="1" inputmode="numeric"
+           value="{{if gt .Filtres.PopMin 0}}{{.Filtres.PopMin}}{{end}}" placeholder="ex. 1000000">
+  </div>
+
+  <div class="champ">
+    <label for="tri">Trier par</label>
+    <select id="tri" name="tri">
+      {{$tri := .Filtres.Tri}}
+      {{range .Tris}}<option value="{{.Valeur}}" {{if eq .Valeur $tri}}selected{{end}}>{{.Texte}}</option>{{end}}
+    </select>
+  </div>
+
+  <div class="champ champ--petit">
+    <label for="par">Par page</label>
+    <select id="par" name="par">
+      {{$par := .Filtres.ParPage}}
+      {{range .Tailles}}<option value="{{.}}" {{if eq . $par}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </div>
+
+  <div class="filtres__actions">
+    <button type="submit" class="bouton">Appliquer</button>
+    <a class="bouton bouton--discret" href="/catalogue">Réinitialiser</a>
+  </div>
+</form>
+
+{{with .Resultat}}
+<p class="compteur" role="status">
+  {{if .Total}}
+    <strong>{{.Total}}</strong> pays trouvé{{if gt .Total 1}}s{{end}} · affichage {{.Debut}} à {{.Fin}} · page {{.Page}} sur {{.NbPages}}
+  {{else}}
+    Aucun pays trouvé.
+  {{end}}
+</p>
+
+{{if .Pays}}
+<div class="grille">
+  {{range .Pays}}{{template "carte" .}}{{end}}
+</div>
+
+<nav class="pagination" aria-label="Pagination">
+  {{if .LienPrecedent}}<a class="pagination__lien" href="{{.LienPrecedent}}" rel="prev">← Précédent</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">← Précédent</span>{{end}}
+  <span class="pagination__numeros">
+    {{range .Pages}}
+      {{if .Ellipse}}<span class="pagination__ellipse">…</span>
+      {{else if .Actif}}<span class="pagination__numero actif" aria-current="page">{{.Numero}}</span>
+      {{else}}<a class="pagination__numero" href="{{.URL}}">{{.Numero}}</a>{{end}}
+    {{end}}
+  </span>
+  {{if .LienSuivant}}<a class="pagination__lien" href="{{.LienSuivant}}" rel="next">Suivant →</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">Suivant →</span>{{end}}
+</nav>
+{{else}}
+<div class="vide">
+  <p class="vide__icone" aria-hidden="true">🔍</p>
+  <h2>Aucun résultat</h2>
+  <p>Essayez un autre mot, une autre région ou une population minimale plus petite.</p>
+  <a class="bouton" href="/catalogue">Voir tous les pays</a>
+</div>
+{{end}}
+{{end}}
+{{end}}
+{{end}}
