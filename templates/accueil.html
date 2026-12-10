@@ -1,13 +1,20 @@
+{{/* accueil.html : la page d'accueil. Elle présente l'univers du site (les pays du monde)
+     et des chiffres calculés par le serveur Go à partir des données de l'API. */}}
 {{define "contenu"}}
+{{/* .Donnees contient les statistiques (Stats) et le nombre de pays par région (Regions),
+     préparés par la fonction accueil de main.go. */}}
 {{with .Donnees}}
+
+{{/* BANDEAU D'ACCUEIL : titre, présentation et barre de recherche rapide. */}}
 <section class="hero">
   <div class="hero__texte">
     <p class="surtitre">Atlas interactif</p>
     <h1>Explorez les <span class="accent">pays du monde</span></h1>
     <p class="hero__intro">
-      Capitales, populations, superficies, langues et pays voisins : CampusLink Explorer
+      Capitales, populations, superficies, langues et pays voisins : DataDex
       réunit les données de {{nombre .Stats.NbPays}} pays et territoires, triées et filtrées par notre serveur Go.
     </p>
+    {{/* Recherche rapide : envoie le texte tapé (paramètre q) à la page de recherche. */}}
     <form class="recherche-rapide" action="/catalogue" method="get" role="search">
       <label for="q-accueil" class="visuellement-cache">Rechercher un pays ou une capitale</label>
       <input id="q-accueil" name="q" type="search" placeholder="Un pays ou une capitale… ex. Dakar" maxlength="60">
@@ -16,38 +23,47 @@
   </div>
 </section>
 
+{{/* LE MONDE EN CHIFFRES : 4 chiffres calculés en Go (fonction CalculerStatistiques). */}}
 <section aria-labelledby="titre-chiffres">
   <h2 id="titre-chiffres" class="titre-section">Le monde en chiffres</h2>
   <div class="chiffres">
+    {{/* Nombre total de pays reçus de l'API. */}}
     <article class="chiffre">
       <p class="chiffre__valeur">{{nombre .Stats.NbPays}}</p>
       <p class="chiffre__libelle">pays et territoires</p>
     </article>
+    {{/* Somme des populations de tous les pays. */}}
     <article class="chiffre">
       <p class="chiffre__valeur">{{nombre .Stats.PopulationTotal}}</p>
       <p class="chiffre__libelle">habitants au total</p>
     </article>
+    {{/* Nombre de régions différentes (Afrique, Europe…). */}}
     <article class="chiffre">
       <p class="chiffre__valeur">{{.Stats.NbRegions}}</p>
       <p class="chiffre__libelle">grandes régions</p>
     </article>
+    {{/* Nombre de pays enclavés (champ « landlocked » de l'API). */}}
     <article class="chiffre">
       <p class="chiffre__valeur">{{.Stats.NbEnclaves}}</p>
       <p class="chiffre__libelle">pays sans accès à la mer</p>
     </article>
   </div>
 
+  {{/* LES RECORDS : chaque bloc est un lien vers la fiche du pays concerné. */}}
   <div class="records">
+    {{/* Le pays qui a la plus grande population. */}}
     <a class="record" href="/element?code={{.Stats.PlusPeuple.Codes.Alpha3}}">
       <span class="record__etiquette">Le plus peuplé</span>
       <strong>{{.Stats.PlusPeuple.Nom}}</strong>
       <span>{{nombre .Stats.PlusPeuple.Population}} habitants</span>
     </a>
+    {{/* Le pays qui a la plus grande superficie. */}}
     <a class="record" href="/element?code={{.Stats.PlusGrand.Codes.Alpha3}}">
       <span class="record__etiquette">Le plus vaste</span>
       <strong>{{.Stats.PlusGrand.Nom}}</strong>
       <span>{{nombre .Stats.PlusGrand.Superficie}} km²</span>
     </a>
+    {{/* Le pays qui a la plus petite superficie (« decimal » garde un chiffre après la virgule). */}}
     <a class="record" href="/element?code={{.Stats.PlusPetit.Codes.Alpha3}}">
       <span class="record__etiquette">Le plus petit</span>
       <strong>{{.Stats.PlusPetit.Nom}}</strong>
@@ -56,6 +72,8 @@
   </div>
 </section>
 
+{{/* GRAPHIQUE : image SVG dessinée par le serveur Go (graphique.go, route /graphique.svg).
+     Le texte « alt » décrit le graphique pour les personnes qui ne voient pas l'image. */}}
 <section class="panneau" aria-labelledby="titre-graphique">
   <div class="panneau__entete">
     <h2 id="titre-graphique" class="titre-section">Nombre de pays par région</h2>
@@ -64,12 +82,15 @@
   <img class="graphique" src="/graphique.svg" alt="Graphique : nombre de pays par région{{range .Regions}}, {{regionFR .Region}} {{.Nombre}}{{end}}" width="680">
 </section>
 
+{{/* LES 6 PAYS LES PLUS PEUPLÉS : affichés avec la « carte » définie dans base.html. */}}
 <section aria-labelledby="titre-vedettes">
   <div class="section-entete">
     <h2 id="titre-vedettes" class="titre-section">Les six pays les plus peuplés</h2>
+    {{/* Lien vers le catalogue trié par population décroissante. */}}
     <a class="lien-fleche" href="/catalogue?tri=pop_desc">Voir tout le classement →</a>
   </div>
   <div class="grille">
+    {{/* range : on répète la carte pour chacun des 6 pays. */}}
     {{range .Stats.Vedettes}}{{template "carte" .}}{{end}}
   </div>
 </section>

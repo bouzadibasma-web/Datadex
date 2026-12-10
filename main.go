@@ -1,7 +1,7 @@
 package main
 
-// main.go : le point d'entrée. Il charge la configuration, les templates,
-// déclare les routes du site et démarre le serveur web.
+// main.go : le point d'entrée de DataDex.
+// Il lit le fichier .env, charge les pages HTML, déclare les routes et démarre le serveur.
 //
 // Routes du site :
 //   GET  /               accueil (chiffres + graphique)
@@ -10,7 +10,7 @@ package main
 //   GET  /favoris        page des favoris (Niveau +)
 //   POST /favoris        ajouter un favori      (champ code)
 //   POST /favoris/retirer retirer un favori     (champ code)
-//   GET  /apropos        l'équipe et le journal de bord
+//   GET  /apropos        l'équipe et la FAQ
 //   GET  /graphique.svg  graphique généré par le serveur
 //   GET  /static/...     fichiers CSS
 //   tout le reste        page 404
@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-// App regroupe ce dont les pages ont besoin.
+// App regroupe tout ce dont les pages ont besoin : les clients des API, les pages HTML et les favoris.
 type App struct {
 	api     *ClientAPI
 	meteo   *ClientMeteo   // 2e API : Open-Meteo
@@ -39,7 +39,7 @@ type App struct {
 	favoris *Favoris
 }
 
-// Vue : les données envoyées à chaque template.
+// Vue : les informations envoyées à chaque page HTML.
 type Vue struct {
 	Titre   string
 	Actif   string // menu à mettre en surbrillance
@@ -47,6 +47,7 @@ type Vue struct {
 	Annee   int
 }
 
+// main : démarre le site. C'est la première fonction lancée par « go run . ».
 func main() {
 	if err := chargerEnv(".env"); err != nil {
 		log.Println("lecture du fichier .env :", err)
@@ -83,11 +84,11 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	log.Printf("CampusLink Explorer : http://localhost:%s", port)
+	log.Printf("DataDex : http://localhost:%s", port)
 	log.Fatal(serveur.ListenAndServe())
 }
 
-// routes déclare toutes les adresses du site (motifs Go 1.22 : "MÉTHODE /chemin").
+// routes : la liste des adresses du site et la fonction qui répond à chacune.
 func (app *App) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", fichiersSansListe(http.Dir("static"))))
@@ -105,7 +106,7 @@ func (app *App) routes() *http.ServeMux {
 
 // ---------- Templates ----------
 
-// fonctions utilisables dans les templates.
+// fonctions : petites fonctions Go qu'on peut utiliser dans les pages HTML (ex. {{nombre .Population}}).
 var fonctions = template.FuncMap{
 	"nombre":   formaterNombre,
 	"decimal":  formaterDecimal,
@@ -113,7 +114,7 @@ var fonctions = template.FuncMap{
 	"joindre":  strings.Join,
 }
 
-// chargerTemplates associe chaque page à base.html (le squelette commun).
+// chargerTemplates : charge chaque page HTML avec base.html (l'en-tête et le pied de page communs).
 func chargerTemplates(dossier string) (map[string]*template.Template, error) {
 	pages := map[string]*template.Template{}
 	noms := []string{"accueil", "catalogue", "fiche", "favoris", "apropos", "erreur"}
@@ -130,8 +131,8 @@ func chargerTemplates(dossier string) (map[string]*template.Template, error) {
 	return pages, nil
 }
 
-// afficher remplit un template dans un tampon AVANT d'écrire la réponse :
-// si le template plante, le visiteur ne reçoit pas une page coupée en deux.
+// afficher : remplit une page HTML et l'envoie au visiteur.
+// On la prépare d'abord en mémoire : si elle plante, le visiteur ne reçoit pas une page à moitié affichée.
 func (app *App) afficher(w http.ResponseWriter, code int, page string, vue Vue) {
 	vue.Annee = time.Now().Year()
 	var tampon bytes.Buffer
@@ -152,13 +153,14 @@ func (app *App) afficher(w http.ResponseWriter, code int, page string, vue Vue) 
 
 // ---------- Pages d'erreur (400, 404, 502) ----------
 
-// PageErreur : ce qu'affiche erreur.html.
+// PageErreur : ce qu'affiche la page erreur.html (code, titre, message).
 type PageErreur struct {
 	Code    int
 	Titre   string
 	Message string
 }
 
+// erreur : affiche une page d'erreur propre (400, 404, 500, 502, 504).
 func (app *App) erreur(w http.ResponseWriter, code int, titre, message string) {
 	app.afficher(w, code, "erreur", Vue{
 		Titre:   fmt.Sprintf("Erreur %d", code),
@@ -166,12 +168,13 @@ func (app *App) erreur(w http.ResponseWriter, code int, titre, message string) {
 	})
 }
 
+// introuvable : affiche la page 404 pour une adresse qui n'existe pas.
 func (app *App) introuvable(w http.ResponseWriter, r *http.Request) {
 	app.erreur(w, http.StatusNotFound, "Page introuvable",
-		"L'adresse « "+r.URL.Path+" » n'existe pas sur CampusLink Explorer.")
+		"L'adresse « "+r.URL.Path+" » n'existe pas sur DataDex.")
 }
 
-// erreurAPI choisit la bonne page selon l'erreur renvoyée par api.go.
+// erreurAPI : choisit la bonne page d'erreur selon le problème rencontré avec l'API.
 func (app *App) erreurAPI(w http.ResponseWriter, err error) {
 	log.Println("API :", err)
 	switch {
@@ -191,7 +194,7 @@ func (app *App) erreurAPI(w http.ResponseWriter, err error) {
 
 // ---------- Les pages ----------
 
-// accueil : présente l'univers et des chiffres calculés par le serveur.
+// accueil : la page d'accueil, avec des chiffres calculés à partir de tous les pays.
 func (app *App) accueil(w http.ResponseWriter, r *http.Request) {
 	tous, err := app.api.TousLesPays(r.Context())
 	if err != nil {
@@ -207,7 +210,7 @@ func (app *App) accueil(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// DonneesCatalogue : ce qu'affiche catalogue.html.
+// DonneesCatalogue : ce qu'affiche la page catalogue.html.
 type DonneesCatalogue struct {
 	Filtres  Filtres
 	Resultat Resultat
@@ -216,7 +219,7 @@ type DonneesCatalogue struct {
 	Tailles  []int
 }
 
-// catalogue : lit les filtres, récupère tous les pays, filtre, trie, pagine.
+// catalogue : lit les filtres de l'adresse, récupère les pays, puis les filtre, les trie et les découpe en pages.
 func (app *App) catalogue(w http.ResponseWriter, r *http.Request) {
 	f, err := LireFiltres(r.URL.Query())
 	if err != nil {
@@ -245,6 +248,7 @@ func (app *App) catalogue(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// regionConnue : vérifie que la région demandée existe vraiment.
 func regionConnue(regions []Option, region string) bool {
 	for _, o := range regions {
 		if o.Valeur == region {
@@ -254,16 +258,16 @@ func regionConnue(regions []Option, region string) bool {
 	return false
 }
 
-// codeValide : exactement 3 lettres (ex. SEN, FRA, ESP).
+// codeValide : un code pays, c'est exactement 3 lettres (ex. SEN, FRA, ESP).
 var codeValide = regexp.MustCompile(`^[A-Z]{3}$`)
 
-// lireCode récupère et vérifie un code pays.
+// lireCode : met le code en majuscules et vérifie qu'il est valide.
 func lireCode(valeur string) (string, bool) {
 	code := strings.ToUpper(strings.TrimSpace(valeur))
 	return code, codeValide.MatchString(code)
 }
 
-// DonneesFiche : ce qu'affiche fiche.html.
+// DonneesFiche : ce qu'affiche la fiche d'un pays.
 type DonneesFiche struct {
 	Pays          Pays
 	Voisins       []Pays
@@ -274,7 +278,7 @@ type DonneesFiche struct {
 	Loisirs       []GroupeLoisirs // vide si Wikipédia n'a pas répondu
 }
 
-// element : la fiche d'un pays (route de détail de l'API + voisins + région).
+// element : la fiche d'un pays (détail, voisins, même région, météo, lieux à visiter).
 func (app *App) element(w http.ResponseWriter, r *http.Request) {
 	code, ok := lireCode(r.URL.Query().Get("code"))
 	if !ok {
@@ -331,7 +335,7 @@ func (app *App) element(w http.ResponseWriter, r *http.Request) {
 	app.afficher(w, http.StatusOK, "fiche", Vue{Titre: pays.Nom, Actif: "catalogue", Donnees: d})
 }
 
-// pageFavoris : affiche les pays enregistrés en favori.
+// pageFavoris : affiche la liste des pays mis en favori.
 func (app *App) pageFavoris(w http.ResponseWriter, r *http.Request) {
 	codes := app.favoris.Liste()
 	var liste []Pays
@@ -355,7 +359,7 @@ func (app *App) pageFavoris(w http.ResponseWriter, r *http.Request) {
 	app.afficher(w, http.StatusOK, "favoris", Vue{Titre: "Mes favoris", Actif: "favoris", Donnees: liste})
 }
 
-// ajouterFavori : formulaire POST depuis la fiche. On vérifie que le pays existe.
+// ajouterFavori : ajoute un pays aux favoris (après avoir vérifié qu'il existe).
 func (app *App) ajouterFavori(w http.ResponseWriter, r *http.Request) {
 	code, ok := lireCode(r.FormValue("code"))
 	if !ok {
@@ -375,7 +379,7 @@ func (app *App) ajouterFavori(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/element?code="+code, http.StatusSeeOther)
 }
 
-// retirerFavori : formulaire POST depuis la fiche ou la page favoris.
+// retirerFavori : enlève un pays des favoris.
 func (app *App) retirerFavori(w http.ResponseWriter, r *http.Request) {
 	code, ok := lireCode(r.FormValue("code"))
 	if !ok {
@@ -394,12 +398,12 @@ func (app *App) retirerFavori(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, retour, http.StatusSeeOther)
 }
 
-// apropos : l'équipe et le journal de bord (contenu dans le template).
+// apropos : la page À propos (l'équipe et la FAQ).
 func (app *App) apropos(w http.ResponseWriter, r *http.Request) {
 	app.afficher(w, http.StatusOK, "apropos", Vue{Titre: "À propos", Actif: "apropos"})
 }
 
-// graphique : renvoie le SVG calculé par le serveur.
+// graphique : envoie le graphique « pays par région », dessiné par le serveur.
 func (app *App) graphique(w http.ResponseWriter, r *http.Request) {
 	tous, err := app.api.TousLesPays(r.Context())
 	if err != nil {
@@ -413,7 +417,7 @@ func (app *App) graphique(w http.ResponseWriter, r *http.Request) {
 
 // ---------- Middlewares : robustesse et journal ----------
 
-// recuperation : si une page panique, le serveur NE S'ARRÊTE PAS ; on affiche une erreur 500.
+// recuperation : si une page plante, le serveur ne s'arrête pas ; on affiche une page d'erreur 500.
 func recuperation(suivant http.Handler, app *App) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -430,18 +434,19 @@ func recuperation(suivant http.Handler, app *App) http.Handler {
 	})
 }
 
-// enregistreur retient le code HTTP renvoyé, pour l'afficher dans le journal.
+// enregistreur : retient le code de la réponse (200, 404…) pour l'écrire dans le journal.
 type enregistreur struct {
 	http.ResponseWriter
 	code int
 }
 
+// WriteHeader : note le code de la réponse avant de l'envoyer.
 func (e *enregistreur) WriteHeader(code int) {
 	e.code = code
 	e.ResponseWriter.WriteHeader(code)
 }
 
-// journal affiche chaque requête dans le terminal : méthode, adresse, code, durée.
+// journal : écrit chaque visite dans le terminal (adresse, code, durée).
 func journal(suivant http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		debut := time.Now()
@@ -451,7 +456,7 @@ func journal(suivant http.Handler) http.Handler {
 	})
 }
 
-// fichiersSansListe sert les fichiers statiques mais refuse de lister un dossier.
+// fichiersSansListe : envoie les fichiers du dossier static (CSS), mais refuse de montrer la liste des fichiers.
 func fichiersSansListe(dossier http.FileSystem) http.Handler {
 	serveur := http.FileServer(dossier)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -465,7 +470,7 @@ func fichiersSansListe(dossier http.FileSystem) http.Handler {
 
 // ---------- Mise en forme des nombres ----------
 
-// formaterNombre : 18032473 → "18 032 473".
+// formaterNombre : écrit un grand nombre avec des espaces (18032473 → 18 032 473).
 func formaterNombre(v any) string {
 	var n int64
 	switch x := v.(type) {
@@ -493,7 +498,7 @@ func formaterNombre(v any) string {
 	return signe + b.String()
 }
 
-// formaterDecimal : 93.456 → "93,5".
+// formaterDecimal : écrit un nombre à virgule à la française (93.456 → 93,5).
 func formaterDecimal(f float64) string {
 	return strings.Replace(strconv.FormatFloat(f, 'f', 1, 64), ".", ",", 1)
 }

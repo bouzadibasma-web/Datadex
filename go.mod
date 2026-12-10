@@ -1,3 +1,3 @@
-module campuslink-explorer
+module datadex
 
 go 1.22

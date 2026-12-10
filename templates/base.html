@@ -1,24 +1,41 @@
+{{/* base.html : le squelette commun à toutes les pages (en-tête, menu, pied de page).
+     Chaque page (accueil, catalogue, fiche…) remplit seulement le bloc « contenu ». */}}
 {{define "base"}}<!DOCTYPE html>
 <html lang="fr">
 <head>
+  {{/* Encodage des caractères (accents) et affichage adapté aux téléphones. */}}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Titre}} · CampusLink Explorer</title>
-  <meta name="description" content="CampusLink Explorer : explorez les pays du monde, leurs capitales, leurs populations et leurs voisins.">
+
+  {{/* Titre de l'onglet : le titre de la page, puis le nom du site. */}}
+  <title>{{.Titre}} · DataDex</title>
+
+  {{/* Description du site, utilisée par les moteurs de recherche. */}}
+  <meta name="description" content="DataDex : explorez les pays du monde, leurs capitales, leurs populations et leurs voisins.">
+
+  {{/* Polices d'écriture Google Fonts : Inter pour le texte, Playfair Display pour les titres. */}}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=8">
+
+  {{/* Feuille de style. Le « ?v=9 » oblige le navigateur à recharger le CSS après une modification. */}}
+  <link rel="stylesheet" href="/static/style.css?v=9">
 </head>
 <body>
+  {{/* Accessibilité : lien caché qui apparaît au clavier (touche Tab) pour sauter directement au contenu. */}}
   <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 
+  {{/* EN-TÊTE : présent sur toutes les pages (exigence du sujet). */}}
   <header class="entete">
     <div class="conteneur entete__barre">
-      <a class="logo" href="/" aria-label="CampusLink Explorer, accueil">
+      {{/* Logo : un clic ramène à l'accueil. */}}
+      <a class="logo" href="/" aria-label="DataDex, accueil">
         <span class="logo__globe" aria-hidden="true">◍</span>
-        <span>CampusLink <em>Explorer</em></span>
+        <span>DataDex <em>Pays du monde</em></span>
       </a>
+
+      {{/* Menu de navigation. Le lien de la page en cours reçoit la classe « actif »
+           (le serveur Go envoie le nom de la page dans .Actif). */}}
       <nav class="menu" aria-label="Menu principal">
         <a href="/" {{if eq .Actif "accueil"}}class="actif" aria-current="page"{{end}}>Accueil</a>
         <a href="/catalogue" {{if eq .Actif "catalogue"}}class="actif" aria-current="page"{{end}}>Catalogue</a>
@@ -28,28 +45,37 @@
     </div>
   </header>
 
+  {{/* CONTENU : ici, Go insère le bloc « contenu » de la page demandée. */}}
   <main id="contenu" class="conteneur">
     {{template "contenu" .}}
   </main>
 
+  {{/* PIED DE PAGE : présent sur toutes les pages ; il cite la source des données. */}}
   <footer class="pied">
     <div class="conteneur pied__grille">
-      <p><strong>CampusLink Explorer</strong> · Mission FR05 · Ynov Campus Nanterre · {{.Annee}}</p>
+      {{/* .Annee est calculée par le serveur Go (année en cours). */}}
+      <p><strong>DataDex</strong> · Projet « fetch &amp; show » · Ynov Campus Nanterre · {{.Annee}}</p>
       <p>Source des données : <a href="https://restcountries.com" rel="noopener">REST Countries</a> (API v5). Météo : Open-Meteo. Lieux à visiter : Wikipédia. Drapeaux : flags.restcountries.com.</p>
     </div>
   </footer>
 </body>
 </html>{{end}}
 
-{{/* Carte d'un pays, réutilisée par l'accueil, le catalogue, la fiche et les favoris. */}}
+{{/* CARTE D'UN PAYS : petit bloc réutilisé partout (accueil, catalogue, fiche, favoris).
+     On l'appelle avec {{template "carte" .}} en lui donnant un pays. */}}
 {{define "carte"}}
+{{/* Toute la carte est un lien vers la fiche du pays (code à 3 lettres, ex. SEN). */}}
 <a class="carte" href="/element?code={{.Codes.Alpha3}}">
+  {{/* Le drapeau : l'image si l'API la donne, sinon l'émoji du drapeau. */}}
   <div class="carte__drapeau">
     {{if .Drapeau.PNG}}<img src="{{.Drapeau.PNG}}" alt="Drapeau : {{.Nom}}" loading="lazy">{{else}}<span class="carte__emoji">{{.Drapeau.Emoji}}</span>{{end}}
   </div>
   <div class="carte__corps">
+    {{/* La région traduite en français par la fonction Go regionFR (ex. Africa → Afrique). */}}
     <span class="badge">{{regionFR .Region}}</span>
+    {{/* Le nom du pays en français. */}}
     <h3 class="carte__titre">{{.Nom}}</h3>
+    {{/* Capitale et population (« nombre » ajoute les espaces : 18 032 473). */}}
     <dl class="carte__infos">
       <div><dt>Capitale</dt><dd>{{.Capitale}}</dd></div>
       <div><dt>Population</dt><dd>{{nombre .Population}}</dd></div>
