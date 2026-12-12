@@ -1,9 +1,9 @@
 package main
 
-// catalogue.go : le « cerveau ». Il reçoit la liste complète des pays et la
-// réduit selon la demande du visiteur. Tout est fait en Go (pas par l'API) :
-//   - recherche sur 2 propriétés (nom + capitale), sans tenir compte des majuscules
-//   - 2 filtres combinables : région (texte) et population minimale (numérique)
+// catalogue.go : le « cerveau » de la collection. Il reçoit tous les pays et garde
+// seulement ceux que le visiteur demande. Tout est fait en Go (pas par l'API) :
+//   - recherche dans le nom (français et anglais) et la capitale, sans majuscules ni accents
+//   - 3 filtres cumulables : région, langue parlée et population minimale
 //   - 2 tris : par nom et par population (croissant / décroissant)
 //   - pagination : 10, 20 ou 30 pays par page
 
@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-// Les tris acceptés, avec leur libellé affiché dans le formulaire.
+// TrisAutorises : les tris possibles, avec le texte affiché dans le menu.
 var TrisAutorises = []Option{
 	{"nom_asc", "Nom (A → Z)"},
 	{"nom_desc", "Nom (Z → A)"},
@@ -24,10 +24,10 @@ var TrisAutorises = []Option{
 	{"pop_asc", "Population (la plus petite)"},
 }
 
-// Les tailles de page acceptées.
+// TaillesPage : le nombre de pays par page que le visiteur peut choisir.
 var TaillesPage = []int{10, 20, 30}
 
-// Traduction française des régions renvoyées par l'API.
+// regionsFR : la traduction française des régions renvoyées par l'API.
 var regionsFR = map[string]string{
 	"Africa":     "Afrique",
 	"Americas":   "Amériques",
@@ -38,7 +38,7 @@ var regionsFR = map[string]string{
 	"Antarctica": "Antarctique",
 }
 
-// RegionFR renvoie le nom français d'une région (ou le nom d'origine).
+// RegionFR : donne le nom français d'une région (ex. Africa → Afrique).
 func RegionFR(region string) string {
 	if fr, ok := regionsFR[region]; ok {
 		return fr
@@ -49,31 +49,34 @@ func RegionFR(region string) string {
 	return region
 }
 
-// Option : une valeur de <select> et son texte.
+// Option : un choix dans un menu déroulant (la valeur envoyée et le texte affiché).
 type Option struct {
 	Valeur string
 	Texte  string
 }
 
-// Filtres : ce que le visiteur a demandé (lu dans l'URL).
+// Filtres : tout ce que le visiteur a choisi (lu dans l'adresse de la page).
 type Filtres struct {
 	Recherche string
 	Region    string
+	Langue    string
 	PopMin    int64
 	Tri       string
 	Page      int
 	ParPage   int
+	Base      string // page qui affiche la liste : "/collection" (par défaut) ; Basma utilisera "/recherche"
 }
 
-// ErrParametre : un paramètre de l'URL est invalide → page 400.
+// ErrParametre : l'erreur renvoyée quand un paramètre est invalide (→ page 400).
 var ErrParametre = errors.New("paramètre invalide")
 
-// LireFiltres lit et vérifie les paramètres de l'URL.
-// Valeurs par défaut : tri par nom, page 1, 10 par page.
+// LireFiltres : lit les choix du visiteur dans l'adresse et vérifie qu'ils sont valides.
+// Par défaut : tri par nom, page 1, 10 pays par page.
 func LireFiltres(v url.Values) (Filtres, error) {
 	f := Filtres{
 		Recherche: strings.TrimSpace(v.Get("q")),
 		Region:    strings.TrimSpace(v.Get("region")),
+		Langue:    strings.TrimSpace(v.Get("langue")),
 		Tri:       "nom_asc",
 		Page:      1,
 		ParPage:   10,
@@ -115,6 +118,7 @@ func LireFiltres(v url.Values) (Filtres, error) {
 	return f, nil
 }
 
+// triValide : vérifie que le tri demandé existe.
 func triValide(t string) bool {
 	for _, o := range TrisAutorises {
 		if o.Valeur == t {
@@ -124,6 +128,7 @@ func triValide(t string) bool {
 	return false
 }
 
+// tailleValide : vérifie que le nombre par page est 10, 20 ou 30.
 func tailleValide(n int) bool {
 	for _, t := range TaillesPage {
 		if t == n {
@@ -133,8 +138,7 @@ func tailleValide(n int) bool {
 	return false
 }
 
-// sansAccents remplace les lettres accentuées les plus courantes
-// (bibliothèque standard uniquement, pas de paquet externe).
+// sansAccents : remplace les lettres accentuées par des lettres simples (é → e).
 var sansAccents = strings.NewReplacer(
 	"à", "a", "â", "a", "ä", "a", "á", "a", "ã", "a", "å", "a",
 	"ç", "c", "é", "e", "è", "e", "ê", "e", "ë", "e",
@@ -143,13 +147,13 @@ var sansAccents = strings.NewReplacer(
 	"ù", "u", "û", "u", "ü", "u", "ú", "u", "ñ", "n", "ÿ", "y",
 )
 
-// simplifier met en minuscules et retire les accents : "Sénégal" → "senegal".
+// simplifier : met en minuscules et enlève les accents (« Sénégal » → « senegal »).
 // Ainsi « SENEGAL », « sénégal » et « Senegal » donnent le même résultat.
 func simplifier(s string) string {
 	return sansAccents.Replace(strings.ToLower(s))
 }
 
-// Filtrer applique la recherche et les 2 filtres. Les filtres se combinent (ET).
+// Filtrer : garde seulement les pays qui respectent la recherche ET les 3 filtres.
 func Filtrer(tous []Pays, f Filtres) []Pays {
 	recherche := simplifier(f.Recherche)
 	resultat := make([]Pays, 0, len(tous))
@@ -160,6 +164,9 @@ func Filtrer(tous []Pays, f Filtres) []Pays {
 		if f.Region != "" && p.Region != f.Region {
 			continue
 		}
+		if f.Langue != "" && !parleLangue(p, f.Langue) {
+			continue
+		}
 		if p.Habitants() < f.PopMin {
 			continue
 		}
@@ -168,8 +175,7 @@ func Filtrer(tous []Pays, f Filtres) []Pays {
 	return resultat
 }
 
-// correspond : la recherche est trouvée dans le nom (français ou anglais) ou la capitale.
-// Ainsi « Espagne » et « Spain » trouvent tous les deux le même pays.
+// correspond : vrai si le texte cherché est dans le nom (français ou anglais) ou la capitale du pays.
 func correspond(p Pays, recherche string) bool {
 	for _, nom := range []string{p.Nom, p.NomOfficiel, p.Noms.Commun, p.Noms.Officiel} {
 		if nom != "" && strings.Contains(simplifier(nom), recherche) {
@@ -184,7 +190,7 @@ func correspond(p Pays, recherche string) bool {
 	return false
 }
 
-// Trier range la liste selon le tri demandé. À égalité, on trie par nom.
+// Trier : range les pays selon le tri choisi (à égalité, par ordre alphabétique).
 func Trier(liste []Pays, tri string) {
 	nom := func(i int) string { return simplifier(liste[i].Nom) }
 	sort.SliceStable(liste, func(i, j int) bool {
@@ -204,7 +210,7 @@ func Trier(liste []Pays, tri string) {
 	})
 }
 
-// Resultat : ce que la page catalogue affiche.
+// Resultat : une page de résultats (les pays à afficher et les liens de pagination).
 type Resultat struct {
 	Pays          []Pays
 	Total         int
@@ -216,7 +222,7 @@ type Resultat struct {
 	Pages         []LienPage
 }
 
-// LienPage : un numéro dans la barre de pagination.
+// LienPage : un numéro de page dans la barre de pagination.
 type LienPage struct {
 	Numero  int
 	URL     string
@@ -224,8 +230,8 @@ type LienPage struct {
 	Ellipse bool
 }
 
-// Paginer découpe la liste et prépare les liens. Si la page demandée est trop
-// grande, on affiche la dernière page (au lieu d'une page vide).
+// Paginer : découpe la liste en pages et prépare les liens « Précédent » et « Suivant ».
+// Si la page demandée n'existe pas, on affiche la dernière.
 func Paginer(liste []Pays, f Filtres) Resultat {
 	r := Resultat{Total: len(liste)}
 	r.NbPages = (len(liste) + f.ParPage - 1) / f.ParPage
@@ -266,7 +272,7 @@ func Paginer(liste []Pays, f Filtres) Resultat {
 	return r
 }
 
-// URL reconstruit l'adresse du catalogue en GARDANT recherche, filtres et tri.
+// URL : refait l'adresse de la page en GARDANT la recherche, les filtres et le tri (pour la pagination).
 func (f Filtres) URL(page int) string {
 	v := url.Values{}
 	if f.Recherche != "" {
@@ -275,16 +281,56 @@ func (f Filtres) URL(page int) string {
 	if f.Region != "" {
 		v.Set("region", f.Region)
 	}
+	if f.Langue != "" {
+		v.Set("langue", f.Langue)
+	}
 	if f.PopMin > 0 {
 		v.Set("pop_min", strconv.FormatInt(f.PopMin, 10))
 	}
 	v.Set("tri", f.Tri)
 	v.Set("par", strconv.Itoa(f.ParPage))
 	v.Set("page", strconv.Itoa(page))
-	return "/catalogue?" + v.Encode()
+	base := f.Base
+	if base == "" {
+		base = "/collection"
+	}
+	return base + "?" + v.Encode()
 }
 
-// RegionsPresentes liste les régions trouvées dans les données (pour le <select>).
+// parleLangue : vrai si la langue fait partie des langues parlées dans le pays.
+func parleLangue(p Pays, langue string) bool {
+	for _, l := range p.Langues {
+		if l == langue {
+			return true
+		}
+	}
+	return false
+}
+
+// LanguesPresentes : la liste des langues pour le menu déroulant.
+// On garde les langues parlées dans au moins 2 pays, avec le nombre de pays, par ordre alphabétique.
+func LanguesPresentes(tous []Pays) []Option {
+	compte := map[string]int{}
+	for _, p := range tous {
+		for _, l := range p.Langues {
+			compte[l]++
+		}
+	}
+	var noms []string
+	for l, n := range compte {
+		if n >= 2 {
+			noms = append(noms, l)
+		}
+	}
+	sort.Slice(noms, func(i, j int) bool { return simplifier(noms[i]) < simplifier(noms[j]) })
+	options := make([]Option, len(noms))
+	for i, l := range noms {
+		options[i] = Option{Valeur: l, Texte: fmt.Sprintf("%s (%d pays)", l, compte[l])}
+	}
+	return options
+}
+
+// RegionsPresentes : la liste des régions pour le menu déroulant.
 func RegionsPresentes(tous []Pays) []Option {
 	vues := map[string]bool{}
 	var noms []string
@@ -304,7 +350,7 @@ func RegionsPresentes(tous []Pays) []Option {
 
 // ---------- Chiffres de la page d'accueil (calculés par le serveur) ----------
 
-// Statistiques : les chiffres affichés sur l'accueil.
+// Statistiques : les chiffres affichés sur la page d'accueil.
 type Statistiques struct {
 	NbPays          int
 	NbRegions       int
@@ -316,7 +362,7 @@ type Statistiques struct {
 	Vedettes        []Pays
 }
 
-// CalculerStatistiques parcourt tous les pays une seule fois.
+// CalculerStatistiques : calcule les chiffres de l'accueil en parcourant tous les pays une seule fois.
 func CalculerStatistiques(tous []Pays) Statistiques {
 	s := Statistiques{NbPays: len(tous), NbRegions: len(RegionsPresentes(tous))}
 	for i, p := range tous {
@@ -344,5 +390,5 @@ func CalculerStatistiques(tous []Pays) Statistiques {
 	return s
 }
 
-// trierTextes : petit utilitaire pour api.go.
+// trierTextes : range des textes par ordre alphabétique (utilisé dans api_pays.go).
 func trierTextes(t []string) { sort.Strings(t) }

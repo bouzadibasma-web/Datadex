@@ -5,9 +5,9 @@ package main
 //
 // Routes du site :
 //   GET  /               accueil (chiffres + graphique)
-//   GET  /catalogue      liste avec recherche, filtres, tri, pagination
+//   GET  /collection     liste avec 3 filtres, tri, pagination
 //   GET  /element?code=  fiche détaillée d'un pays
-//   GET  /favoris        page des favoris (Niveau +)
+//   GET  /favoris        page des favoris
 //   POST /favoris        ajouter un favori      (champ code)
 //   POST /favoris/retirer retirer un favori     (champ code)
 //   GET  /apropos        l'équipe et la FAQ
@@ -93,7 +93,7 @@ func (app *App) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", fichiersSansListe(http.Dir("static"))))
 	mux.HandleFunc("GET /{$}", app.accueil) // {$} = exactement "/"
-	mux.HandleFunc("GET /catalogue", app.catalogue)
+	mux.HandleFunc("GET /collection", app.collection)
 	mux.HandleFunc("GET /element", app.element)
 	mux.HandleFunc("GET /favoris", app.pageFavoris)
 	mux.HandleFunc("POST /favoris", app.ajouterFavori)
@@ -117,7 +117,7 @@ var fonctions = template.FuncMap{
 // chargerTemplates : charge chaque page HTML avec base.html (l'en-tête et le pied de page communs).
 func chargerTemplates(dossier string) (map[string]*template.Template, error) {
 	pages := map[string]*template.Template{}
-	noms := []string{"accueil", "catalogue", "fiche", "favoris", "apropos", "erreur"}
+	noms := []string{"accueil", "collection", "fiche", "favoris", "apropos", "erreur"}
 	for _, nom := range noms {
 		t, err := template.New(nom).Funcs(fonctions).ParseFiles(
 			filepath.Join(dossier, "base.html"),
@@ -181,7 +181,7 @@ func (app *App) erreurAPI(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrIntrouvable):
 		app.erreur(w, http.StatusNotFound, "Pays introuvable", "Aucun pays ne correspond à ce code.")
 	case errors.Is(err, ErrDelai):
-		// Niveau + : on distingue le délai dépassé (504) des autres pannes de l'API (502).
+		// On distingue le délai dépassé (504) des autres pannes de l'API (502).
 		app.erreur(w, http.StatusGatewayTimeout, "L'API ne répond pas à temps", "REST Countries a mis trop de temps à répondre. Réessayez dans un instant.")
 	case errors.Is(err, ErrCle):
 		app.erreur(w, http.StatusBadGateway, "Clé API refusée", "La clé RESTCOUNTRIES_KEY du fichier .env est absente ou invalide.")
@@ -210,17 +210,18 @@ func (app *App) accueil(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// DonneesCatalogue : ce qu'affiche la page catalogue.html.
-type DonneesCatalogue struct {
+// DonneesCollection : ce qu'affiche la page collection.html.
+type DonneesCollection struct {
 	Filtres  Filtres
 	Resultat Resultat
 	Regions  []Option
+	Langues  []Option
 	Tris     []Option
 	Tailles  []int
 }
 
-// catalogue : lit les filtres de l'adresse, récupère les pays, puis les filtre, les trie et les découpe en pages.
-func (app *App) catalogue(w http.ResponseWriter, r *http.Request) {
+// collection : lit les filtres de l'adresse, récupère les pays, puis les filtre, les trie et les découpe en pages.
+func (app *App) collection(w http.ResponseWriter, r *http.Request) {
 	f, err := LireFiltres(r.URL.Query())
 	if err != nil {
 		app.erreur(w, http.StatusBadRequest, "Paramètre invalide", err.Error())
@@ -236,19 +237,24 @@ func (app *App) catalogue(w http.ResponseWriter, r *http.Request) {
 		app.erreur(w, http.StatusBadRequest, "Paramètre invalide", "La région « "+f.Region+" » n'existe pas.")
 		return
 	}
+	langues := LanguesPresentes(tous)
+	if f.Langue != "" && !regionConnue(langues, f.Langue) {
+		app.erreur(w, http.StatusBadRequest, "Paramètre invalide", "La langue « "+f.Langue+" » n'est pas dans la liste.")
+		return
+	}
 
 	liste := Filtrer(tous, f) // Filtrer crée une nouvelle liste : le cache n'est jamais modifié
 	Trier(liste, f.Tri)
-	app.afficher(w, http.StatusOK, "catalogue", Vue{
-		Titre: "Catalogue", Actif: "catalogue",
-		Donnees: DonneesCatalogue{
+	app.afficher(w, http.StatusOK, "collection", Vue{
+		Titre: "Collection", Actif: "collection",
+		Donnees: DonneesCollection{
 			Filtres: f, Resultat: Paginer(liste, f),
-			Regions: regions, Tris: TrisAutorises, Tailles: TaillesPage,
+			Regions: regions, Langues: langues, Tris: TrisAutorises, Tailles: TaillesPage,
 		},
 	})
 }
 
-// regionConnue : vérifie que la région demandée existe vraiment.
+// regionConnue : vérifie qu'une valeur (région ou langue) fait bien partie de la liste.
 func regionConnue(regions []Option, region string) bool {
 	for _, o := range regions {
 		if o.Valeur == region {
@@ -316,7 +322,7 @@ func (app *App) element(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Deux API enchaînées : coordonnées de la capitale (REST Countries) → météo (Open-Meteo).
+	// API enchaînées : coordonnées de la capitale (REST Countries) → météo (Open-Meteo).
 	// Si la météo ne répond pas, on n'affiche simplement pas ce bloc.
 	if pays.CapOK {
 		if m, err := app.meteo.MeteoActuelle(ctx, pays.CapLat, pays.CapLng); err == nil {
@@ -332,7 +338,7 @@ func (app *App) element(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	app.afficher(w, http.StatusOK, "fiche", Vue{Titre: pays.Nom, Actif: "catalogue", Donnees: d})
+	app.afficher(w, http.StatusOK, "fiche", Vue{Titre: pays.Nom, Actif: "collection", Donnees: d})
 }
 
 // pageFavoris : affiche la liste des pays mis en favori.

@@ -328,11 +328,11 @@ func TestRoutes(t *testing.T) {
 		code             int
 	}{
 		{"GET", "/", 200},
-		{"GET", "/catalogue", 200},
-		{"GET", "/catalogue?q=pays+01&region=Europe&pop_min=1000&tri=pop_desc&par=20&page=1", 200},
-		{"GET", "/catalogue?q=introuvable", 200},
-		{"GET", "/catalogue?page=abc", 400},
-		{"GET", "/catalogue?region=Atlantide", 400},
+		{"GET", "/collection", 200},
+		{"GET", "/collection?q=pays+01&region=Europe&pop_min=1000&tri=pop_desc&par=20&page=1", 200},
+		{"GET", "/collection?q=introuvable", 200},
+		{"GET", "/collection?page=abc", 400},
+		{"GET", "/collection?region=Atlantide", 400},
 		{"GET", "/element?code=AAB", 200},
 		{"GET", "/element?code=12", 400},
 		{"GET", "/element?code=XYZ", 404},
@@ -356,7 +356,7 @@ func TestRoutesAPICoupee(t *testing.T) {
 	adresse := srv.URL
 	srv.Close()
 	app := nouvelleApp(t, adresse)
-	for _, a := range []string{"/", "/catalogue", "/element?code=SEN"} {
+	for _, a := range []string{"/", "/collection", "/element?code=SEN"} {
 		rec := httptest.NewRecorder()
 		app.routes().ServeHTTP(rec, httptest.NewRequest("GET", a, nil))
 		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "502") {
