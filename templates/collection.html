@@ -10,7 +10,7 @@
   <p class="note">Filtres, tri et pagination sont calculés par notre serveur Go.</p>
 </header>
 
-{{/* FORMULAIRE : envoie les choix dans l'adresse (méthode GET). Chaque menu garde la valeur choisie (« selected »). */}}
+{{/* FORMULAIRE : envoie les choix dans l'adresse (méthode GET). Chaque menu garde la valeur choisie. */}}
 <form class="filtres" action="/collection" method="get" aria-label="Filtrer et trier">
 
   {{/* Filtre 1 : la région. */}}
@@ -80,12 +80,26 @@
   {{range .Pays}}{{template "carte" .}}{{end}}
 </div>
 
-{{/* PAGINATION : les liens gardent les filtres et le tri (ils sont calculés par Filtres.URL). */}}
+{{/* PAGINATION : les liens gardent les filtres et le tri (calculés par Filtres.URL). */}}
 <nav class="pagination" aria-label="Pagination">
   {{if .LienPrecedent}}<a class="pagination__lien" href="{{.LienPrecedent}}" rel="prev">← Précédent</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">← Précédent</span>{{end}}
   <span class="pagination__numeros">
     {{range .Pages}}
       {{if .Ellipse}}<span class="pagination__ellipse">…</span>
       {{else if .Actif}}<span class="pagination__numero actif" aria-current="page">{{.Numero}}</span>
-      {{else}}<a class="pagination__numero"
-      
+      {{else}}<a class="pagination__numero" href="{{.URL}}">{{.Numero}}</a>{{end}}
+    {{end}}
+  </span>
+  {{if .LienSuivant}}<a class="pagination__lien" href="{{.LienSuivant}}" rel="next">Suivant →</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">Suivant →</span>{{end}}
+</nav>
+{{/* AUCUN RÉSULTAT : message à la place des cartes. */}}
+{{else}}
+<div class="vide">
+  <h2>Aucun résultat</h2>
+  <p>Essayez une autre région, une autre langue ou une population minimale plus petite.</p>
+  <a class="bouton" href="/collection">Voir tous les pays</a>
+</div>
+{{end}}
+{{end}}
+{{end}}
+{{end}}
