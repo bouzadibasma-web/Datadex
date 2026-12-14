@@ -1,17 +1,19 @@
+{{/* collection.html : la page qui affiche tous les pays, avec 3 filtres, un tri et la pagination. */}}
 {{define "contenu"}}
+{{/* .Donnees vient de la fonction collection de main.go (filtres, résultats, listes des menus). */}}
 {{with .Donnees}}
+
+{{/* EN-TÊTE DE LA PAGE */}}
 <header class="page-entete">
-  <p class="surtitre">Catalogue</p>
+  <p class="surtitre">Collection</p>
   <h1>Tous les pays</h1>
-  <p class="note">Recherche, filtres, tri et pagination sont calculés par notre serveur Go.</p>
+  <p class="note">Filtres, tri et pagination sont calculés par notre serveur Go.</p>
 </header>
 
-<form class="filtres" action="/catalogue" method="get" aria-label="Rechercher, filtrer et trier">
-  <div class="champ champ--large">
-    <label for="q">Pays ou capitale</label>
-    <input id="q" name="q" type="search" value="{{.Filtres.Recherche}}" placeholder="ex. Sénégal, Madrid…" maxlength="60">
-  </div>
+{{/* FORMULAIRE : envoie les choix dans l'adresse (méthode GET). Chaque menu garde la valeur choisie (« selected »). */}}
+<form class="filtres" action="/collection" method="get" aria-label="Filtrer et trier">
 
+  {{/* Filtre 1 : la région. */}}
   <div class="champ">
     <label for="region">Région</label>
     <select id="region" name="region">
@@ -21,12 +23,24 @@
     </select>
   </div>
 
+  {{/* Filtre 2 : la langue parlée (liste calculée par LanguesPresentes). */}}
+  <div class="champ">
+    <label for="langue">Langue parlée</label>
+    <select id="langue" name="langue">
+      <option value="">Toutes</option>
+      {{$langue := .Filtres.Langue}}
+      {{range .Langues}}<option value="{{.Valeur}}" {{if eq .Valeur $langue}}selected{{end}}>{{.Texte}}</option>{{end}}
+    </select>
+  </div>
+
+  {{/* Filtre 3 : la population minimale (un nombre). */}}
   <div class="champ">
     <label for="pop_min">Population minimale</label>
     <input id="pop_min" name="pop_min" type="number" min="0" step="1" inputmode="numeric"
            value="{{if gt .Filtres.PopMin 0}}{{.Filtres.PopMin}}{{end}}" placeholder="ex. 1000000">
   </div>
 
+  {{/* Le tri : par nom ou par population. */}}
   <div class="champ">
     <label for="tri">Trier par</label>
     <select id="tri" name="tri">
@@ -35,6 +49,7 @@
     </select>
   </div>
 
+  {{/* Le nombre de pays par page : 10, 20 ou 30. */}}
   <div class="champ champ--petit">
     <label for="par">Par page</label>
     <select id="par" name="par">
@@ -45,10 +60,11 @@
 
   <div class="filtres__actions">
     <button type="submit" class="bouton">Appliquer</button>
-    <a class="bouton bouton--discret" href="/catalogue">Réinitialiser</a>
+    <a class="bouton bouton--discret" href="/collection">Réinitialiser</a>
   </div>
 </form>
 
+{{/* RÉSULTATS : le nombre de pays trouvés et la page en cours. */}}
 {{with .Resultat}}
 <p class="compteur" role="status">
   {{if .Total}}
@@ -58,30 +74,18 @@
   {{end}}
 </p>
 
+{{/* LES CARTES DES PAYS de la page en cours. */}}
 {{if .Pays}}
 <div class="grille">
   {{range .Pays}}{{template "carte" .}}{{end}}
 </div>
 
+{{/* PAGINATION : les liens gardent les filtres et le tri (ils sont calculés par Filtres.URL). */}}
 <nav class="pagination" aria-label="Pagination">
   {{if .LienPrecedent}}<a class="pagination__lien" href="{{.LienPrecedent}}" rel="prev">← Précédent</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">← Précédent</span>{{end}}
   <span class="pagination__numeros">
     {{range .Pages}}
       {{if .Ellipse}}<span class="pagination__ellipse">…</span>
       {{else if .Actif}}<span class="pagination__numero actif" aria-current="page">{{.Numero}}</span>
-      {{else}}<a class="pagination__numero" href="{{.URL}}">{{.Numero}}</a>{{end}}
-    {{end}}
-  </span>
-  {{if .LienSuivant}}<a class="pagination__lien" href="{{.LienSuivant}}" rel="next">Suivant →</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">Suivant →</span>{{end}}
-</nav>
-{{else}}
-<div class="vide">
-  <p class="vide__icone" aria-hidden="true">🔍</p>
-  <h2>Aucun résultat</h2>
-  <p>Essayez un autre mot, une autre région ou une population minimale plus petite.</p>
-  <a class="bouton" href="/catalogue">Voir tous les pays</a>
-</div>
-{{end}}
-{{end}}
-{{end}}
-{{end}}
+      {{else}}<a class="pagination__numero"
+      
