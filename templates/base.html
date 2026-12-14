@@ -1,5 +1,5 @@
 {{/* base.html : le squelette commun à toutes les pages (en-tête, menu, pied de page).
-     Chaque page (accueil, catalogue, fiche…) remplit seulement le bloc « contenu ». */}}
+     Chaque page (accueil, collection, fiche…) remplit seulement le bloc « contenu ». */}}
 {{define "base"}}<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -38,7 +38,7 @@
            (le serveur Go envoie le nom de la page dans .Actif). */}}
       <nav class="menu" aria-label="Menu principal">
         <a href="/" {{if eq .Actif "accueil"}}class="actif" aria-current="page"{{end}}>Accueil</a>
-        <a href="/catalogue" {{if eq .Actif "catalogue"}}class="actif" aria-current="page"{{end}}>Catalogue</a>
+        <a href="/collection" {{if eq .Actif "collection"}}class="actif" aria-current="page"{{end}}>Collection</a>
         <a href="/favoris" {{if eq .Actif "favoris"}}class="actif" aria-current="page"{{end}}>Favoris</a>
         <a href="/apropos" {{if eq .Actif "apropos"}}class="actif" aria-current="page"{{end}}>À propos</a>
       </nav>
@@ -61,7 +61,7 @@
 </body>
 </html>{{end}}
 
-{{/* CARTE D'UN PAYS : petit bloc réutilisé partout (accueil, catalogue, fiche, favoris).
+{{/* CARTE D'UN PAYS : petit bloc réutilisé partout (accueil, collection, fiche, favoris).
      On l'appelle avec {{template "carte" .}} en lui donnant un pays. */}}
 {{define "carte"}}
 {{/* Toute la carte est un lien vers la fiche du pays (code à 3 lettres, ex. SEN). */}}
