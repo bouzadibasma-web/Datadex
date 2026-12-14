@@ -88,10 +88,10 @@ func TestRouteCollection(t *testing.T) {
 		}
 	}
 
-	// La page affiche bien le menu des langues.
+	// La page affiche bien le menu des langues (on cherche name="langue", sans accent).
 	rec := httptest.NewRecorder()
 	app.routes().ServeHTTP(rec, httptest.NewRequest("GET", "/collection", nil))
-	if !strings.Contains(rec.Body.String(), "Langue parlée") {
-		t.Error("la page /collection devrait afficher le filtre « Langue parlée »")
+	if !strings.Contains(rec.Body.String(), `name="langue"`) {
+		t.Error("la page /collection devrait afficher le menu des langues")
 	}
 }
