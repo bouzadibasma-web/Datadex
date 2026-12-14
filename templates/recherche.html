@@ -1,0 +1,81 @@
+{{/* recherche.html : la page de RÉSULTATS de la recherche (adresse /recherche).
+     Elle remplit le bloc « contenu » de base.html. */}}
+{{define "contenu"}}
+{{with .Donnees}}
+{{/* Variables gardées pour les utiliser à l'intérieur des blocs « with » plus bas. */}}
+{{$q := .Filtres.Recherche}}
+{{$par := .Filtres.ParPage}}
+
+<header class="page-entete">
+  <p class="surtitre">Recherche</p>
+  <h1>Rechercher un pays</h1>
+  <p class="note">Par nom (français ou anglais), nom officiel ou capitale, sans tenir compte des majuscules ni des accents.</p>
+</header>
+
+{{/* Formulaire en méthode GET : la recherche apparaît dans l'adresse (/recherche?q=maroc). */}}
+<form class="filtres" action="/recherche" method="get" role="search" aria-label="Rechercher un pays">
+  <div class="champ champ--large">
+    <label for="q">Pays ou capitale</label>
+    <input id="q" name="q" type="search" value="{{$q}}" placeholder="ex. Maroc, Morocco, Rabat…" maxlength="60">
+  </div>
+
+  <div class="champ champ--petit">
+    <label for="par">Par page</label>
+    <select id="par" name="par">
+      {{range .Tailles}}<option value="{{.}}" {{if eq . $par}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </div>
+
+  <div class="filtres__actions">
+    <button type="submit" class="bouton">Rechercher</button>
+    <a class="bouton bouton--discret" href="/recherche">Réinitialiser</a>
+  </div>
+</form>
+
+{{if not $q}}
+{{/* Cas 1 : champ vide. */}}
+<div class="vide">
+  <p class="vide__icone" aria-hidden="true">🔍</p>
+  <h2>Que cherchez-vous ?</h2>
+  <p>Saisissez le nom d'un pays ou d'une capitale pour lancer la recherche.</p>
+</div>
+{{else}}
+{{with .Resultat}}
+<p class="compteur" role="status">
+  {{if .Total}}
+    <strong>{{.Total}}</strong> résultat{{if gt .Total 1}}s{{end}} pour « {{$q}} » · affichage {{.Debut}} à {{.Fin}} · page {{.Page}} sur {{.NbPages}}
+  {{else}}
+    Aucun résultat pour « {{$q}} ».
+  {{end}}
+</p>
+
+{{if .Pays}}
+<div class="grille">
+  {{range .Pays}}{{template "carte" .}}{{end}}
+</div>
+
+{{/* Pagination : les liens gardent la recherche (ils viennent de Filtres.URL). */}}
+<nav class="pagination" aria-label="Pagination">
+  {{if .LienPrecedent}}<a class="pagination__lien" href="{{.LienPrecedent}}" rel="prev">← Précédent</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">← Précédent</span>{{end}}
+  <span class="pagination__numeros">
+    {{range .Pages}}
+      {{if .Ellipse}}<span class="pagination__ellipse">…</span>
+      {{else if .Actif}}<span class="pagination__numero actif" aria-current="page">{{.Numero}}</span>
+      {{else}}<a class="pagination__numero" href="{{.URL}}">{{.Numero}}</a>{{end}}
+    {{end}}
+  </span>
+  {{if .LienSuivant}}<a class="pagination__lien" href="{{.LienSuivant}}" rel="next">Suivant →</a>{{else}}<span class="pagination__lien desactive" aria-disabled="true">Suivant →</span>{{end}}
+</nav>
+{{else}}
+{{/* Cas 2 : aucun résultat. */}}
+<div class="vide">
+  <p class="vide__icone" aria-hidden="true">🔍</p>
+  <h2>Aucun résultat</h2>
+  <p>Vérifiez l'orthographe ou essayez le nom en anglais ou la capitale.</p>
+  <a class="bouton" href="/collection">Voir tous les pays</a>
+</div>
+{{end}}
+{{end}}
+{{end}}
+{{end}}
+{{end}}
